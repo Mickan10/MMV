@@ -9,8 +9,16 @@ import { FacebookIcon, InstagramIcon } from "./SocialIcons.jsx";
 const LokstalletHeader = () => {
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const toggleMenu = () => setMenuOpen((prev) => !prev);
-  const closeMenu = () => setMenuOpen(false);
+  // e.currentTarget.blur() tar bort kvardröjande fokusram efter ett tap på
+  // mobil, så att knappen/länken inte ser "nedtryckt" ut efter att man släppt.
+  const toggleMenu = (e) => {
+    e.currentTarget.blur();
+    setMenuOpen((prev) => !prev);
+  };
+  const closeMenu = (e) => {
+    e.currentTarget.blur();
+    setMenuOpen(false);
+  };
 
   return (
     <header className="lokstallet-header">
@@ -72,6 +80,19 @@ const LokstalletHeader = () => {
               </NavLink>
             </li>
 
+            {/* Om oss-länk – dölj tills vidare
+            <li>
+              <NavLink
+                to="/om-oss"
+                end
+                onClick={closeMenu}
+                className={({ isActive }) => (isActive ? "active" : "")}
+              >
+                Om oss
+              </NavLink>
+            </li>
+            */}
+
             <li>
               <NavLink
                 to="/evenemang-lokstallet"
@@ -83,6 +104,7 @@ const LokstalletHeader = () => {
               </NavLink>
             </li>
 
+            {/* Arkiv-länk – dölj tills vidare
             <li>
               <NavLink
                 to="/arkiv"
@@ -93,8 +115,8 @@ const LokstalletHeader = () => {
                 Arkiv
               </NavLink>
             </li>
+            */}
 
-            {/* Boka-länk – dölj tills lansering
             <li>
               <NavLink
                 to="/boka-lokstallet"
@@ -105,7 +127,6 @@ const LokstalletHeader = () => {
                 Boka
               </NavLink>
             </li>
-            */}
 
             <li>
               <NavLink

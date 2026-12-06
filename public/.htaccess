@@ -1,5 +1,10 @@
 RewriteEngine On
 
+# Vissa CGI/FastCGI-konfigurationer tappar Authorization-headern innan den
+# når PHP. Detta för den vidare som en miljövariabel som PHP kan läsa.
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
 # Om filen/mappen finns: kör normalt
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d

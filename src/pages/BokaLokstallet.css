@@ -141,6 +141,18 @@
   outline: none;
 }
 
+.boka-field input[aria-invalid="true"] {
+  border-color: #b00020;
+}
+
+.boka-field-hint {
+  color: #b00020;
+  font-size: 0.88rem;
+  font-weight: 600;
+  margin: 6px 0 0;
+  font-family: "Josefin Sans", sans-serif;
+}
+
 /* ─── Checkboxgrupp ─────────────────────────────────────── */
 .boka-checkbox-group {
   display: flex;
@@ -247,7 +259,7 @@ button:disabled {
   font-size: 0.95rem;
   color: #5a4826;
   margin: 10px 0 16px;
-  font-family: "Josefin Sans", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
 }
 
 .boka-cal-hint {
@@ -353,6 +365,18 @@ button:disabled {
   border: 1px solid #e8c0c0;
 }
 
+/* Halva dagen upptagen (förmiddag eller kväll) - fortfarande klickbart,
+   men visar att bara en del av dagen är ledig. */
+.boka-cal-half {
+  background-color: #f6ecd2;
+  border: 1px solid #d8b96a;
+  cursor: pointer;
+}
+
+.boka-cal-half:hover {
+  background-color: #efe0b8;
+}
+
 .boka-cal-available {
   cursor: pointer;
   border: 1px solid transparent;
@@ -418,6 +442,11 @@ button:disabled {
   border: 1px solid #b79c62;
 }
 
+.leg-half {
+  background-color: #f6ecd2;
+  border: 1px solid #d8b96a;
+}
+
 .leg-booked {
   background-color: #f3e0e0;
   border: 1px solid #e8c0c0;
@@ -425,6 +454,45 @@ button:disabled {
 
 .leg-selected {
   background-color: #7a5c2e;
+}
+
+/* ─── Tid på dagen (förmiddag/kväll/heldag) ────────────────── */
+.boka-slot-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.boka-slot-btn {
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: 2px solid #b79c62;
+  background: transparent;
+  color: #5a4c3e;
+  font-family: "Josefin Sans", sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.boka-slot-btn:hover:not(:disabled) {
+  background: #e8dfce;
+  border-color: #7a5c2e;
+  color: #382615;
+}
+
+.boka-slot-btn.active {
+  background: #7a5c2e;
+  border-color: #7a5c2e;
+  color: #fff;
+}
+
+.boka-slot-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  text-decoration: line-through;
 }
 
 /* ─── Summary ───────────────────────────────────────────── */
@@ -455,7 +523,7 @@ button:disabled {
   text-align: center;
   margin-top: 14px;
   font-style: italic;
-  font-family: "Josefin Sans", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
 }
 
 /* ─── Success screen ────────────────────────────────────── */

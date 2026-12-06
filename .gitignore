@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Hemliga API-nycklar – skapas lokalt på servern, checkas aldrig in
+public/billetto-config.php
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

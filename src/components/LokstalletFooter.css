@@ -183,7 +183,7 @@
 
   .lokstallet-footer-logo-container {
     position: static;
-    margin-bottom: 10px;
+    margin-bottom: 28px;
     display: flex;
     justify-content: center;
     padding-left: 0;
@@ -191,7 +191,19 @@
   }
 
   .lokstallet-logo-fot {
-    height: 190px;
+    height: 120px;
+  }
+
+  .lokstallet-footer {
+    padding: 18px 24px 24px;
+  }
+
+  .lokstallet-footer-section {
+    margin-bottom: 8px;
+  }
+
+  .lokstallet-footer-legal {
+    margin-top: 12px;
   }
 }
 

@@ -89,9 +89,13 @@
   text-decoration: none;
   font-weight: 700;
   font-size: 1.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   padding: 0.5rem 0;
   position: relative;
   transition: color 0.3s ease, transform 0.2s ease;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .links li a:focus-visible {
@@ -129,6 +133,13 @@
   cursor: pointer;
   position: relative;
   z-index: 3000;
+  /* Tar bort mobilwebbläsarens inbyggda, gråa "nedtryckt"-overlay vid tryck,
+     som annars kan se ut som att knappen fastnar intryckt efter ett tap. */
+  -webkit-tap-highlight-color: transparent;
+  /* Nollställer webbläsarens EGEN standardram för :focus (skild från vår
+     egen :focus-visible-ram nedan) - annars kan den stå kvar synlig efter
+     ett tap på mobil och se ut som att knappen sitter fast intryckt. */
+  outline: none;
 }
 
 .ham-icon:focus-visible {
@@ -259,7 +270,7 @@
     background: linear-gradient(160deg, #2f1e11 60%, #1a0f07);
     flex-direction: column;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
     gap: 0;
     opacity: 0;
     pointer-events: none;
@@ -280,35 +291,89 @@
   .links {
     flex-direction: column;
     gap: 0;
-    text-align: center;
-    align-items: center;
+    text-align: left;
+    align-items: flex-start;
     padding: 0;
+    width: 100%;
   }
 
   .links li {
     width: 100%;
-    text-align: center;
+    text-align: left;
     border-bottom: 1px solid rgba(183, 156, 98, 0.12);
+    overflow: hidden;
+    opacity: 0;
+    transform: translateX(-28px);
   }
 
   .links li:first-child {
     border-top: 1px solid rgba(183, 156, 98, 0.12);
   }
 
+  .hero-nav.open .links li {
+    animation: navItemIn 0.5s ease forwards;
+  }
+
+  .hero-nav.open .links li:nth-child(1) { animation-delay: 0.05s; }
+  .hero-nav.open .links li:nth-child(2) { animation-delay: 0.12s; }
+  .hero-nav.open .links li:nth-child(3) { animation-delay: 0.19s; }
+  .hero-nav.open .links li:nth-child(4) { animation-delay: 0.26s; }
+  .hero-nav.open .links li:nth-child(5) { animation-delay: 0.33s; }
+  .hero-nav.open .links li:nth-child(6) { animation-delay: 0.4s; }
+
+  @keyframes navItemIn {
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .links li {
+      opacity: 1;
+      transform: none;
+    }
+    .hero-nav.open .links li {
+      animation: none;
+    }
+  }
+
   .links li a {
+    position: relative;
     font-size: 1.4rem;
-    padding: 18px 40px;
+    padding: 18px 16px 18px 20px;
     display: block;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #d6c4a0;
     transition: color 0.2s, background 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Guldaccent till vänster som växer in vid hover/aktiv länk, istället
+     för desktopversionens understrykning (som är avstängd på mobil). */
+  .links li a::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    width: 4px;
+    height: 60%;
+    background-color: #b79c62;
+    transform: translateY(-50%) scaleY(0);
+    transform-origin: center;
+    transition: transform 0.25s ease;
   }
 
   .links li a:hover,
   .links li a.active {
     color: #b79c62;
     background: rgba(183, 156, 98, 0.08);
+  }
+
+  .links li a:hover::before,
+  .links li a.active::before {
+    transform: translateY(-50%) scaleY(1);
   }
 
   .links li a::after {
@@ -318,6 +383,8 @@
   /* Social ikoner i fullscreen-menyn */
   .nav-social-mobile {
     display: flex;
+    justify-content: flex-start;
+    padding-left: 20px;
   }
 
   .nav-social-mobile li a {

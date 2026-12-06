@@ -20,6 +20,65 @@
   margin-bottom: 40px;
 }
 
+/* ── IHOPFÄLLBARA HUVUDSEKTIONER (Evenemang/Recensioner/Arkiv) ── */
+.admin-section-accordion {
+  margin-bottom: 24px;
+  border: 1px solid #e2d7c7;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fffdf7;
+}
+
+.admin-section-accordion summary {
+  cursor: pointer;
+  list-style: none;
+  font-family: "Playfair Display", serif;
+  font-weight: 900;
+  font-size: 1.7rem;
+  color: #38220c;
+  background: #e5e2de;
+  padding: 18px 24px;
+  user-select: none;
+}
+
+.admin-section-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-section-accordion summary::before {
+  content: "▸ ";
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.admin-section-accordion[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.admin-section-accordion summary:hover {
+  background: #d8d3cc;
+}
+
+.admin-section-accordion summary:focus-visible {
+  outline: 2px solid #38220c;
+  outline-offset: -2px;
+}
+
+.admin-section-body {
+  padding: 24px;
+}
+
+@media (max-width: 600px) {
+  .admin-section-accordion summary {
+    font-size: 1.3rem;
+    padding: 14px 18px;
+  }
+
+  .admin-section-body {
+    padding: 16px;
+  }
+}
+
 .admin-button.logout {
   background: #38220c;
   color: white;
@@ -47,6 +106,13 @@
 
 .admin-form-section {
   margin-bottom: 28px;
+}
+
+.admin-fetch-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
 }
 
 .admin-section-title {
@@ -575,6 +641,12 @@
   padding: 2px 10px;
   border-radius: 20px;
   font-weight: 600;
+}
+
+.admin-pinned-badge {
+  background: #b79c62;
+  color: #fff;
+  margin-left: 6px;
 }
 
 /* ── BUTTONS ── */

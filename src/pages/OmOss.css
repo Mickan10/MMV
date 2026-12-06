@@ -1,0 +1,74 @@
+.omoss-main {
+  background-color: #c1b6a8;
+  min-height: 100vh;
+}
+
+.omoss-hero {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 60px 24px 80px;
+  text-align: center;
+}
+
+.omoss-tagline {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #7a5c2e;
+  margin: 0 0 14px;
+}
+
+.omoss-title {
+  font-family: "Playfair Display", serif;
+  font-size: 3rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: #38220c;
+  margin: 0 0 28px;
+  letter-spacing: 0.04em;
+}
+
+.omoss-lead {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 1.1rem;
+  line-height: 1.75;
+  color: #4b3b2b;
+  margin: 0 0 18px;
+  text-align: left;
+}
+
+.omoss-actions {
+  margin-top: 28px;
+}
+
+.omoss-btn {
+  display: inline-flex;
+  padding: 14px 32px;
+  border-radius: 999px;
+  background: #b78c50;
+  color: #1c140e;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.omoss-btn:hover {
+  background: #c8a96b;
+  transform: translateY(-2px);
+}
+
+.omoss-btn:focus-visible {
+  outline: 2px solid #38220c;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .omoss-title {
+    font-size: 2.2rem;
+  }
+
+  .omoss-hero {
+    padding: 40px 18px 60px;
+  }
+}

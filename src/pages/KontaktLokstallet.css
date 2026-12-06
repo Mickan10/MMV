@@ -22,6 +22,7 @@
 }
 
 .kontakt-hero p {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 1.05rem;
   color: #5a4c3e;
   margin: 0;
@@ -244,6 +245,7 @@
 }
 
 .kontakt-gdpr-notice {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 0.82rem;
   color: #7a6a5a;
   margin: 4px 0 12px;

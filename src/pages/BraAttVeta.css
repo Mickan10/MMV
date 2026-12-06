@@ -22,6 +22,7 @@
 }
 
 .brav-lead {
+  font-family: "Source Sans 3", sans-serif;
   max-width: 680px;
   margin: 0 auto;
   font-size: 1.05rem;
@@ -40,6 +41,7 @@
 }
 
 .brav-intro-box p {
+  font-family: "Source Sans 3", sans-serif;
   margin: 0;
   font-size: 1rem;
   line-height: 1.7;
@@ -151,6 +153,7 @@
 }
 
 .brav-paragraph {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 1rem;
   line-height: 1.75;
   color: #4b3b2b;

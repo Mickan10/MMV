@@ -75,137 +75,6 @@ img {
 }
 
 /* =====================================
-   HERO / WELCOME SECTION 
-   ===================================== */
-
-.welcome-section {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr);
-  min-height: 520px;
-  background-color: var(--lok-primary);
-  color: #fdf8f2;
-  border-bottom: 2px solid var(--lok-accent);
-}
-
-.welcome-left {
-  position: relative;
-  overflow: hidden;
-  background-color: #1a0f07;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Lokalbild som subtil textur i bakgrunden */
-.welcome-left::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: url("../assets/testlokis.jpg");
-  background-size: cover;
-  background-position: center;
-  opacity: 0.15;
-}
-
-.welcome-logo {
-  position: relative;
-  z-index: 2;
-  width: 78%;
-  max-width: 400px;
-  margin: 40px auto;
-  filter: drop-shadow(0 0 30px rgba(183, 156, 98, 0.55)) drop-shadow(0 0 10px rgba(183, 156, 98, 0.3));
-}
-
-/* Textsida */
-.welcome-right {
-  padding: 60px 60px 60px 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: radial-gradient(
-      circle at top left,
-      rgba(183, 156, 98, 0.16),
-      transparent 55%
-    ),
-    var(--lok-primary);
-}
-
-.welcome-tagline {
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 0.85rem;
-  margin-bottom: 10px;
-  color: #e9ddce;
-}
-
-.welcome-right h2 {
-  font-size: 2.8rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  color: #e9ddce;
-  margin-bottom: 16px;
-  text-align: left;
-  font-family: 'Josefin Sans', sans-serif;
-  font-weight: 700;
-}
-
-.welcome-right p {
-  font-size: 1.05rem;
-  line-height: 1.6;
-  margin-bottom: 10px;
-  color: #f2e7d9;
-}
-
-.welcome-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 22px;
-}
-
-.hero-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 26px;
-  border-radius: 999px;
-  font-weight: 600;
-  font-size: 0.95rem;
-  text-decoration: none;
-  border: 1px solid transparent;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease,
-    color 0.2s ease, border-color 0.2s ease;
-}
-
-.hero-btn-primary {
-  background: var(--lok-accent);
-  color: #1c140e;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
-}
-
-.hero-btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
-  background: #c8a96b;
-}
-
-.hero-btn:focus-visible {
-  outline: 2px solid #e0d2b4;
-  outline-offset: 3px;
-}
-
-.hero-btn-ghost {
-  background: transparent;
-  color: #f7efe4;
-  border-color: rgba(247, 239, 228, 0.4);
-}
-
-.hero-btn-ghost:hover {
-  background: rgba(0, 0, 0, 0.15);
-  border-color: rgba(247, 239, 228, 0.9);
-}
-
-/* =====================================
    EVENT-TEASER
    ===================================== */
 
@@ -266,9 +135,12 @@ img {
 /* Eventlistan */
 .home-events {
   display: flex;
-  gap: 10px; 
+  gap: 10px;
   overflow-x: auto;
   padding-bottom: 6px;
+  /* Reserverar samma höjd som korten (420px) redan innan de laddats in,
+     så sektionen inte hoppar till när eventen kommer från Firestore. */
+  min-height: 420px;
 }
 
 /* Eventkort – LÄGRE höjd */
@@ -281,7 +153,7 @@ img {
   transition: 0.25s ease;
   display: flex;
   flex-direction: column;
-  height: 420px;
+  min-height: 420px;
 }
 
 .home-event:hover {
@@ -289,9 +161,12 @@ img {
   box-shadow: 0 18px 38px rgba(0,0,0,0.45);
 }
 
-/* Bild – lägre och fyller 100% */
+/* Bild – lägre och fyller 100%. flex-shrink:0 så den aldrig krymper
+   om texten under är lång (annars flyttar sig datumtaggen, som sitter
+   fäst vid bildens nederkant). */
 .home-event-img {
   height: 160px;
+  flex-shrink: 0;
   width: 100%;
   object-fit: cover;
 }
@@ -305,26 +180,16 @@ img {
   flex-grow: 1;
 }
 
-/* Datumplatta – mindre */
+/* Datum – hänger ner från bilden, men vänsterjusterad (följer texten under) */
 .home-event-date {
+  align-self: flex-start;
   background: var(--lok-primary);
   color: #fff;
-  padding: 6px 6px;
-  width: 60px;
-  text-align: center;
+  padding: 6px 10px;
   border-radius: 0 0 12px 12px;
-  margin: -20px auto 6px;
+  margin: -16px 0 6px;
   box-shadow: 0 4px 14px rgba(0,0,0,0.3);
-}
-
-.home-event-day {
-  font-size: 1.2rem;
-  font-weight: 800;
-}
-
-.home-event-month {
-  font-size: 0.75rem;
-  text-transform: uppercase;
+  font-size: 1.1rem;
   font-weight: 800;
 }
 
@@ -338,10 +203,11 @@ img {
 
 /* Beskrivning */
 .home-event-desc {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 0.9rem;
   line-height: 1.4;
   color: var(--lok-text-muted);
-  flex-grow: 1; 
+  flex-grow: 1;
 }
 
 /* Knappen i eventkort – alltid i botten */
@@ -398,56 +264,99 @@ img {
    ===================================== */
 
 .carousel-section {
-  background: var(--lok-primary);
+  background: #140c05;
   border-bottom: 2px solid var(--lok-accent);
-  overflow: hidden;
-  padding: 40px 0;
 }
 
 .carousel-stage {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 0 60px;
-  height: 380px;
-}
-
-.carousel-item {
-  border-radius: 12px;
+  width: 100%;
+  height: 700px;
   overflow: hidden;
-  flex-shrink: 0;
-  transition: all 0.5s ease;
 }
 
-.carousel-item--center {
-  width: 50%;
-  height: 100%;
-  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-  z-index: 2;
+.carousel-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
 }
 
-.carousel-item--left,
-.carousel-item--right {
-  width: 22%;
-  height: 80%;
-  opacity: 0.55;
+.carousel-slide--active {
+  opacity: 1;
   z-index: 1;
 }
 
-.carousel-item img {
+.carousel-slide img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  filter: grayscale(35%);
+}
+
+.carousel-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    to top,
+    rgba(10, 6, 2, 0.85) 0%,
+    rgba(10, 6, 2, 0.4) 40%,
+    rgba(10, 6, 2, 0.1) 65%,
+    rgba(10, 6, 2, 0) 100%
+  );
+  pointer-events: none;
+}
+
+.carousel-caption {
+  position: absolute;
+  left: 40px;
+  bottom: 24px;
+  z-index: 3;
+  max-width: 70%;
+}
+
+.carousel-eyebrow {
+  display: inline-block;
+  font-family: "Josefin Sans", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--lok-accent);
+  margin-bottom: 10px;
+}
+
+/* Stort datum ovanför titeln på pinnade event */
+.carousel-date {
+  display: block;
+  font-family: "Playfair Display", serif;
+  font-weight: 900;
+  font-size: 2.6rem;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--lok-accent);
+  margin-bottom: 6px;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+}
+
+.carousel-title {
+  font-family: "Playfair Display", serif;
+  font-weight: 900;
+  font-size: 3rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: #f7efe4;
+  margin: 0;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
 }
 
 .carousel-btn {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(20, 12, 5, 0.6);
+  background: rgba(20, 12, 5, 0.55);
   backdrop-filter: blur(4px);
   color: #f5ede2;
   border: none;
@@ -460,24 +369,82 @@ img {
   align-items: center;
   justify-content: center;
   transition: background 0.2s;
-  z-index: 3;
+  z-index: 4;
 }
 
-.carousel-btn:hover { background: rgba(20, 12, 5, 0.9); }
+.carousel-btn:hover { background: rgba(20, 12, 5, 0.85); }
 .carousel-btn:focus-visible { outline: 2px solid var(--lok-accent); outline-offset: 3px; }
-.carousel-btn--prev { left: 12px; }
-.carousel-btn--next { right: 12px; }
+.carousel-btn--prev { left: 16px; }
+.carousel-btn--next { right: 16px; }
+
+.carousel-dots {
+  position: absolute;
+  right: 40px;
+  bottom: 60px;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+}
+
+.carousel-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(247, 239, 228, 0.4);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.carousel-dot:hover { background: rgba(247, 239, 228, 0.7); }
+.carousel-dot:focus-visible { outline: 2px solid var(--lok-accent); outline-offset: 3px; }
+
+.carousel-dot--active {
+  width: 28px;
+  background: var(--lok-accent);
+}
 
 @media (max-width: 768px) {
+  /* Boxen följer varje bilds eget bredd/höjd-förhållande (satt som
+     --carousel-ar i JS när bilden laddats), så hela bilden syns utan
+     beskärning och utan tom bakgrund runt den. Innan det är känt (eller
+     medan sidan laddar) används ett neutralt standardförhållande. */
   .carousel-stage {
-    height: 240px;
-    padding: 0 48px;
-    gap: 10px;
+    height: auto;
+    aspect-ratio: var(--carousel-ar, 16 / 10);
+    max-height: 70vh;
+    transition: aspect-ratio 0.4s ease;
   }
 
-  .carousel-item--center { width: 60%; }
-  .carousel-item--left,
-  .carousel-item--right { width: 18%; }
+  .carousel-caption {
+    left: 20px;
+    bottom: 16px;
+    max-width: calc(100% - 140px);
+  }
+
+  .carousel-title {
+    font-size: 2rem;
+  }
+
+  .carousel-date {
+    font-size: 1.8rem;
+  }
+
+  .carousel-dots {
+    right: 20px;
+    bottom: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .carousel-title {
+    font-size: 1.5rem;
+  }
+
+  .carousel-date {
+    font-size: 1.3rem;
+  }
 }
 
 /* =====================================
@@ -495,22 +462,10 @@ img {
   margin: 0 auto;
 }
 
+/* Rubriken ärver nu sin stil direkt från .inner-deco/.inner-deco h3 (samma
+   som "PÅ SCEN HOS OSS") - bara extra marginal ner mot kortrutnätet kvar här. */
 .reviews-heading {
-  text-align: center;
   margin-bottom: 40px;
-}
-
-.reviews-heading h3 {
-  display: inline-block;
-  font-family: "Playfair Display", serif;
-  color: #2f1e11;
-  font-size: 2rem;
-  font-weight: 900;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  margin: 0;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #2f1e11;
 }
 
 .reviews-grid {
@@ -546,6 +501,7 @@ img {
 }
 
 .review-text {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 0.98rem;
   line-height: 1.6;
   color: var(--lok-text-main);
@@ -575,10 +531,6 @@ img {
     padding: 50px 18px 60px;
   }
 
-  .reviews-heading h3 {
-    font-size: 1.5rem;
-  }
-
   .review-card {
     padding: 20px 18px;
     border-radius: 12px;
@@ -603,7 +555,10 @@ img {
    ===================================== */
 
 .lokal-section {
-  background: var(--lok-secondary);
+  /* Något mörkare beige än sektionen ovanför (--lok-secondary), så de
+     två sektionerna syns som skilda åt. Samma ton som används på andra
+     sidor (t.ex. Om oss, Evenemang) för att hålla paletten konsekvent. */
+  background: #c1b6a8;
   padding: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -621,23 +576,27 @@ img {
   gap: 0;
 }
 
+/* Alla sektionsrubriker (Lokalen, Vad våra gäster säger, osv.) ser nu ut
+   exakt som "PÅ SCEN HOS OSS" - samma guldstreck på vänster sida istället
+   för ett streck under, och samma storlek/tjocklek. Bara textfärgen skiljer
+   (mörk här eftersom bakgrunden är ljus, vit i den mörka karusell-sektionen). */
 .inner-deco {
+  border-left: 4px solid var(--lok-accent);
+  padding: 10px 0 10px 14px;
   margin-bottom: 24px;
 }
 
 .inner-deco h3 {
   font-family: "Playfair Display", serif;
   color: #2f1e11;
-  font-size: 2rem;
+  font-size: 1.4rem;
   font-weight: 900;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  margin: 0 0 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #2f1e11;
+  margin: 0;
 }
 
 .lokal-left p {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 1rem;
   line-height: 1.7;
   color: var(--lok-text-main);
@@ -682,10 +641,56 @@ img {
 
 .lokal-image-wrap img {
   width: 100%;
-  height: 100%; 
+  height: 100%;
   object-fit: cover;
   object-position: center;
   display: block;
+}
+
+/* Korsande bildspel i "Lokalen" - samma krysstoning som hero-karusellen. */
+.lokal-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.lokal-slide--active {
+  opacity: 1;
+}
+
+.lokal-slide-dots {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.lokal-slide-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.lokal-slide-dot:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.lokal-slide-dot:focus-visible {
+  outline: 2px solid var(--lok-accent);
+  outline-offset: 3px;
+}
+
+.lokal-slide-dot--active {
+  width: 26px;
+  background: var(--lok-accent);
 }
 
 /* =====================================
@@ -693,10 +698,6 @@ img {
    ===================================== */
 
 @media (max-width: 1024px) {
-  .welcome-section {
-    grid-template-columns: 1fr;
-  }
-
   .home-events-container {
     grid-template-columns: 1fr;
     gap: 18px;
@@ -715,10 +716,6 @@ img {
   .lokal-left {
     padding: 40px 24px 36px;
     max-width: 100%;
-  }
-
-  .inner-deco h3 {
-    font-size: 2.6rem;
   }
 
   .lokal-image-wrap {
@@ -745,16 +742,12 @@ img {
     margin-right: 110px;
   }
 
-  .welcome-right h2 {
-    font-size: 2.2rem;
+  .inner-deco h3 {
+    font-size: 1.2rem;
   }
 }
 
 @media (max-width: 480px) {
-  .welcome-right {
-    padding: 32px 18px;
-  }
-
   .home-event {
     flex: 0 0 230px;
   }
@@ -766,15 +759,6 @@ img {
   .lokal-image-wrap {
     min-height: 240px;
     height: 60px;
-  }
-
-  .inner-deco {
-    border-radius: 0 20px 20px 0;
-  }
-
-  .inner-deco h3 {
-    font-size: 1.2rem;
-    font-weight: 500;
   }
 
   .lokal-left h3.lokal-heading {

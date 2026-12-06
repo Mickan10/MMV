@@ -43,6 +43,7 @@
 }
 
 .evenemang-intro {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 1.1em;
   margin-bottom: 50px;
   color: #5a4c3e;
@@ -187,6 +188,7 @@
 
 /* BESKRIVNING – bara första stycket, avklippt */
 .event-description {
+  font-family: "Source Sans 3", sans-serif;
   font-size: 0.95rem;
   line-height: 1.6;
   color: #4b3b2b;
@@ -435,6 +437,7 @@
 }
 
 .event-modal-text {
+  font-family: "Source Sans 3", sans-serif;
   color: #4b3b2b;
   font-size: 0.97rem;
   line-height: 1.7;
@@ -483,6 +486,12 @@
   .event-modal-title {
     font-size: 1.4rem;
   }
+
+  .event-modal-text {
+    line-height: 1.45;
+    gap: 6px;
+    margin: 10px 0 14px;
+  }
 }
 
 /* ── FILTER SECTION ─────────────────────────────────────── */
@@ -514,7 +523,9 @@
   font-family: "Josefin Sans", sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
-  text-transform: uppercase;
+  /* Texten skrivs redan i versaler i JS (inte via text-transform) – vissa
+     webbläsares <select>/<option>-rendering tappar Å/Ä/Ö-prickar/ringar om
+     uppercase-omvandlingen sker via CSS istället för i själva strängen. */
   letter-spacing: 0.06em;
   padding: 8px 40px 8px 20px;
   cursor: pointer;
@@ -527,13 +538,116 @@
   background-color: #b5aa9c;
 }
 
-.month-filter-select:focus {
+.month-filter-select:focus-visible {
   outline: 2px solid #38220c;
   outline-offset: 3px;
   border-color: #7a5c2e;
 }
 
+/* ── MÅNADSFILTER – egen rullgardinspanel (inte <select>) ──
+   Styling-trick med en native <select> (appearance:none) gör att vissa
+   webbläsare tappar å/ä/ö-diakritiska tecken i den stängda boxens text –
+   byggd som en vanlig knapp + lista istället, samma mönster som
+   genre-filtret, så det problemet inte uppstår. */
+.month-filter-dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.month-filter-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #c1b6a8;
+  border: 2px solid #b79c62;
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  min-width: 220px;
+  max-width: 90vw;
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 20;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.month-filter-list li + li {
+  margin-top: 2px;
+}
+
+.month-filter-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-family: "Josefin Sans", sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  color: #38220c;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.month-filter-list button:hover {
+  background-color: #b5aa9c;
+}
+
+.month-filter-list button.active {
+  background-color: #7a5c2e;
+  color: #fff;
+}
+
+.month-filter-list button:focus-visible {
+  outline: 2px solid #38220c;
+  outline-offset: 2px;
+}
+
 /* ── GENRE-FILTERBAR ────────────────────────────────────── */
+/* Knappen som fäller ut genre-listan – bara synlig på mobil/mindre
+   skärmar (se media query längre ner), döljs helt på desktop där
+   genre-raden alltid visas som idag. */
+/* Samma utseende som "Sortera på månad"-knappen (samma pil, mått, färg),
+   så de två knapparna ser exakt likadana ut istället för att skilja sig. */
+.genre-filter-toggle {
+  display: none;
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0 auto;
+  background-color: #c1b6a8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a5c2e' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  border: 2px solid #b79c62;
+  border-radius: 999px;
+  color: #38220c;
+  font-family: "Josefin Sans", sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  /* Samma anledning som i .month-filter-select: versaler skrivs i JS. */
+  letter-spacing: 0.06em;
+  padding: 8px 40px 8px 20px;
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s;
+  max-width: 100%;
+  min-width: 200px;
+}
+
+.genre-filter-toggle:hover {
+  border-color: #7a5c2e;
+  background-color: #b5aa9c;
+}
+
+.genre-filter-toggle:focus-visible {
+  outline: 2px solid #38220c;
+  outline-offset: 3px;
+}
+
 .genre-filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -607,6 +721,10 @@
 
 /* RESPONSIVT */
 @media (max-width: 900px) {
+  .evenemang-lokstallet {
+    padding-top: 4px;
+  }
+
   .event-grid {
     grid-template-columns: 1fr;
     gap: 20px;
@@ -618,12 +736,35 @@
 
   .evenemang-title {
     font-size: 2.2rem;
-    margin-top: 20px;
+    margin-top: 0;
   }
 
   .evenemang-intro {
     border-bottom: 2px solid #b79c62;
     padding-bottom: 18px;
+  }
+
+  .filter-section {
+    gap: 8px;
+  }
+
+  .month-filter-wrap {
+    padding-bottom: 8px;
+  }
+
+  /* Många genre-taggar blir plottrigt på mindre skärmar - döljs bakom en
+     rullgardinsknapp istället. Klickar man på den visas exakt samma
+     taggar som på desktop, bara samlade på ett ställe. */
+  .genre-filter-toggle {
+    display: inline-flex;
+  }
+
+  .genre-filter-bar {
+    display: none;
+  }
+
+  .genre-filter-bar--open {
+    display: flex;
   }
 }
 
@@ -633,11 +774,12 @@
   }
 
   .evenemang-lokstallet {
-    padding: 24px 12px;
+    padding: 4px 12px 24px;
   }
 
   .evenemang-title {
     font-size: 1.8rem;
+    margin-top: 0;
   }
 
   .evenemang-intro {

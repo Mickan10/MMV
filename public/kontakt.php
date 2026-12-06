@@ -1,5 +1,5 @@
 <?php
-header("Access-Control-Allow-Origin: *");
+header("Access-Control-Allow-Origin: https://www.lokstallett.se");
 header("Access-Control-Allow-Headers: Content-Type");
 header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Content-Type: application/json; charset=UTF-8");
@@ -14,6 +14,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   echo json_encode(["success" => false, "message" => "Only POST allowed"]);
   exit;
 }
+
+require __DIR__ . "/rate-limit.php";
+enforceRateLimit("kontakt", 5, 600); // max 5 mejl per 10 minuter per avsändare
 
 $data = json_decode(file_get_contents("php://input"), true);
 

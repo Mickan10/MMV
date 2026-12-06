@@ -157,7 +157,28 @@ function SpotifyTagInput({ links, onChange }) {
   );
 }
 
-const UPLOAD_TOKEN = "lokstallet-upload-2024";
+// Skickar en Firebase-inloggningstoken till de interna PHP-skripten
+// (upload.php, billetto-fetch.php, nortic-fetch.php) så att de kan verifiera
+// att anroparen faktiskt är inloggad som admin, istället för en statisk
+// nyckel som annars låg synlig för alla i den här JS-filen.
+function extractBillettoIdFromLink(link) {
+  if (!link) return null;
+  const m = link.match(/billetto\.[a-z]{2,3}(?:\/[a-z]{2})?\/e\/[^/?#]*?-?(\d+)(?:[/?#]|$)/i);
+  return m ? m[1] : null;
+}
+
+function extractNorticIdFromLink(link) {
+  if (!link) return null;
+  const m = link.match(/tickets\.nortic\.se\/ticket\/event\/(\d+)/i);
+  return m ? m[1] : null;
+}
+
+async function authHeader() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Inte inloggad.");
+  const idToken = await user.getIdToken();
+  return { Authorization: `Bearer ${idToken}` };
+}
 
 // Skalar ner + komprimerar bilden i webbläsaren innan uppladdning, så att t.ex.
 // en 4000x3000 mobilbild (flera MB) inte skickas i fullstorlek till en liten eventkortsbild.
@@ -204,7 +225,7 @@ async function uploadCompressedImage(url) {
 
   const uploadRes = await fetch("/upload.php", {
     method: "POST",
-    headers: { "X-Upload-Token": UPLOAD_TOKEN },
+    headers: await authHeader(),
     body: data,
   });
   const json = await uploadRes.json();
@@ -218,7 +239,7 @@ async function uploadImageFileToServer(file) {
   data.append("image", uploadFile);
   const res = await fetch("/upload.php", {
     method: "POST",
-    headers: { "X-Upload-Token": UPLOAD_TOKEN },
+    headers: await authHeader(),
     body: data,
   });
   const json = await res.json();
@@ -255,7 +276,7 @@ function ImageInput({ value, onChange }) {
     try {
       const res = await fetch("/upload.php", {
         method: "POST",
-        headers: { "X-Upload-Token": UPLOAD_TOKEN },
+        headers: await authHeader(),
         body: data,
       });
       const json = await res.json();
@@ -320,7 +341,7 @@ function ImageInput({ value, onChange }) {
   );
 }
 
-function EventListItem({ event, isEditing, editForm, setEditForm, onSave, onCancel, onEditClick, onDelete, onToggleHidden }) {
+function EventListItem({ event, isEditing, editForm, setEditForm, onSave, onCancel, onEditClick, onDelete, onToggleHidden, onTogglePinned }) {
   const isPast = new Date(event.date) < new Date(new Date().toDateString());
 
   return (
@@ -459,12 +480,16 @@ function EventListItem({ event, isEditing, editForm, setEditForm, onSave, onCanc
               </p>
             )}
             {event.hidden && <span className="admin-hidden-badge">Dold</span>}
+            {event.pinned && <span className="admin-hidden-badge admin-pinned-badge">📌 I karusellen</span>}
           </div>
           <div className="admin-event-buttons">
             <button className="btn-edit" onClick={onEditClick}>Redigera</button>
             <button className="btn-delete" onClick={onDelete}>Ta bort</button>
             <button className="btn-toggle" onClick={onToggleHidden}>
               {event.hidden ? "Visa" : "Dölj"}
+            </button>
+            <button className="btn-toggle" onClick={onTogglePinned}>
+              {event.pinned ? "Avpinna" : "Pinna i karusell"}
             </button>
           </div>
         </>
@@ -478,6 +503,16 @@ const EventAdmin = () => {
 
   const [events, setEvents] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [billettoFetchInput, setBilletoFetchInput] = useState("");
+  const [billettoFetchLoading, setBilletoFetchLoading] = useState(false);
+  const [billettoFetchError, setBilletoFetchError] = useState("");
+  const [billettoEvents, setBillettoEvents] = useState(null);
+  const [billettoListLoading, setBillettoListLoading] = useState(false);
+  const [billettoListError, setBillettoListError] = useState("");
+  const [billettoSelectingId, setBillettoSelectingId] = useState(null);
+  const [noticEvents, setNoticEvents] = useState(null);
+  const [noticLoading, setNoticLoading] = useState(false);
+  const [noticError, setNoticError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({ ...EMPTY_FORM, hidden: false });
   const [loading, setLoading] = useState(true);
@@ -504,6 +539,8 @@ const EventAdmin = () => {
   const arkivFileInputId = useId();
 
   const [optimizing, setOptimizing] = useState(false);
+  const [refreshingImages, setRefreshingImages] = useState(false);
+  const [refreshImagesMsg, setRefreshImagesMsg] = useState("");
   const [optimizeMsg, setOptimizeMsg] = useState("");
 
   const navigate = useNavigate();
@@ -538,6 +575,17 @@ const EventAdmin = () => {
       const eventList = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
       const today = new Date(new Date().toDateString());
       const isPast = (e) => new Date(e.date) < today;
+
+      // Avpinna automatiskt event som redan passerat, precis som de redan
+      // försvinner från startsidans karusell/eventsidan när de blir gamla.
+      const toUnpin = eventList.filter((e) => e.pinned && isPast(e));
+      if (toUnpin.length > 0) {
+        toUnpin.forEach((e) => { e.pinned = false; });
+        Promise.all(
+          toUnpin.map((e) => updateDoc(doc(db, "events", e.id), { pinned: false }))
+        ).catch((err) => console.error("Auto-unpin error:", err));
+      }
+
       eventList.sort((a, b) => {
         const aPast = isPast(a), bPast = isPast(b);
         if (aPast !== bPast) return aPast ? 1 : -1;
@@ -574,6 +622,135 @@ const EventAdmin = () => {
     } catch (err) {
       console.error("Fetch arkivbilder error:", err);
     }
+  };
+
+  const handleFetchFromBilletto = async () => {
+    const input = billettoFetchInput.trim();
+    if (!input) return;
+    setBilletoFetchLoading(true);
+    setBilletoFetchError("");
+    try {
+      const param = /^\d+$/.test(input) ? `id=${encodeURIComponent(input)}` : `url=${encodeURIComponent(input)}`;
+      const res = await fetch(`/billetto-fetch.php?${param}`, {
+        headers: await authHeader(),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setBilletoFetchError(data.error || "Kunde inte hämta eventet.");
+        return;
+      }
+      setForm({
+        ...EMPTY_FORM,
+        title: data.title || "",
+        image: data.image || "",
+        date: data.date || "",
+        time: data.time || "",
+        location: data.location || "",
+        link: data.link || "",
+        billettoEventId: data.billettoEventId || "",
+      });
+      setBilletoFetchInput("");
+    } catch (err) {
+      console.error("Billetto fetch error:", err);
+      setBilletoFetchError("Kunde inte nå servern.");
+    } finally {
+      setBilletoFetchLoading(false);
+    }
+  };
+
+  const handleFetchBillettoList = async () => {
+    setBillettoListLoading(true);
+    setBillettoListError("");
+    setBillettoEvents(null);
+    try {
+      const res = await fetch(`/billetto-fetch.php?list=1`, {
+        headers: await authHeader(),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setBillettoListError(data.error || "Kunde inte hämta events.");
+        return;
+      }
+      setBillettoEvents(data.events || []);
+    } catch (err) {
+      console.error("Billetto list error:", err);
+      setBillettoListError("Kunde inte nå servern.");
+    } finally {
+      setBillettoListLoading(false);
+    }
+  };
+
+  const alreadyImportedBillettoIds = events
+    .map((e) => e.billettoEventId || extractBillettoIdFromLink(e.link))
+    .filter(Boolean);
+
+  const handleUseBillettoEvent = async (e) => {
+    // Listan innehåller inte plats (Billettos list-endpoint expanderar inte
+    // location) - hämta det enskilda eventet också så platsen fylls i
+    // automatiskt precis som vid länk/id-sökningen, istället för att lämnas
+    // tom.
+    setForm({
+      ...EMPTY_FORM,
+      title: e.title,
+      image: e.image,
+      date: e.date,
+      time: e.time,
+      link: e.link,
+      billettoEventId: e.billettoEventId,
+    });
+
+    setBillettoSelectingId(e.billettoEventId);
+    try {
+      const res = await fetch(`/billetto-fetch.php?id=${encodeURIComponent(e.billettoEventId)}`, {
+        headers: await authHeader(),
+      });
+      const data = await res.json();
+      if (res.ok && !data.error) {
+        setForm((prev) => ({ ...prev, location: data.location || "" }));
+      }
+    } catch (err) {
+      console.error("Billetto location fetch error:", err);
+    } finally {
+      setBillettoSelectingId(null);
+    }
+  };
+
+  const handleFetchNortic = async () => {
+    setNoticLoading(true);
+    setNoticError("");
+    setNoticEvents(null);
+    try {
+      const res = await fetch(`/nortic-fetch.php`, {
+        headers: await authHeader(),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setNoticError(data.error || "Kunde inte hämta events.");
+        return;
+      }
+      setNoticEvents(data.events || []);
+    } catch (err) {
+      console.error("Nortic fetch error:", err);
+      setNoticError("Kunde inte nå servern.");
+    } finally {
+      setNoticLoading(false);
+    }
+  };
+
+  const alreadyImportedNoticIds = events
+    .map((e) => e.noticEventId)
+    .filter(Boolean);
+
+  const handleUseNoticEvent = (e) => {
+    setForm({
+      ...EMPTY_FORM,
+      title: e.title,
+      image: e.image,
+      date: e.date,
+      link: e.link,
+      location: e.location || "",
+      noticEventId: e.noticEventId,
+    });
   };
 
   const handleAddEvent = async (e) => {
@@ -638,6 +815,16 @@ const EventAdmin = () => {
       fetchEvents();
     } catch (err) {
       console.error("Toggle hidden error:", err);
+    }
+  };
+
+  const handleTogglePinned = async (id, currentPinned) => {
+    if (!isAdmin) return;
+    try {
+      await updateDoc(doc(db, "events", id), { pinned: !currentPinned });
+      fetchEvents();
+    } catch (err) {
+      console.error("Toggle pinned error:", err);
     }
   };
 
@@ -843,6 +1030,65 @@ const EventAdmin = () => {
     fetchEvents();
   };
 
+  const handleRefreshImagesFromSources = async () => {
+    if (!isAdmin || refreshingImages) return;
+
+    const targets = events.filter((e) =>
+      e.billettoEventId || e.noticEventId || extractBillettoIdFromLink(e.link) || extractNorticIdFromLink(e.link)
+    );
+
+    if (targets.length === 0) {
+      setRefreshImagesMsg("Inga event med Billetto- eller Nortic-koppling hittades att uppdatera.");
+      setTimeout(() => setRefreshImagesMsg(""), 4000);
+      return;
+    }
+
+    setRefreshingImages(true);
+    let done = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    for (const event of targets) {
+      setRefreshImagesMsg(`Uppdaterar bild ${done + skipped + failed + 1} av ${targets.length}…`);
+      try {
+        const billettoId = event.billettoEventId || extractBillettoIdFromLink(event.link);
+        const noticId = event.noticEventId || extractNorticIdFromLink(event.link);
+        let newImage = null;
+
+        if (billettoId) {
+          const res = await fetch(`/billetto-fetch.php?id=${encodeURIComponent(billettoId)}`, {
+            headers: await authHeader(),
+          });
+          const data = await res.json();
+          if (data.image) newImage = data.image;
+        } else if (noticId) {
+          newImage = `https://branding.nortic.io/organizer/4659/event/${noticId}?redirect&type=thumbnail`;
+        }
+
+        if (newImage && newImage !== event.image) {
+          await updateDoc(doc(db, "events", event.id), { image: newImage, imageOptimized: false });
+          done++;
+        } else if (newImage) {
+          done++; // redan samma bild, räknas som klar
+        } else {
+          skipped++;
+        }
+      } catch (err) {
+        console.error("Refresh image error for event", event.id, err);
+        failed++;
+      }
+    }
+
+    setRefreshingImages(false);
+    setRefreshImagesMsg(
+      `Klart! ${done} bilder uppdaterade` +
+      (skipped ? `, ${skipped} hade ingen bild hos källan` : "") +
+      (failed ? `, ${failed} misslyckades (se konsolen)` : "") +
+      "."
+    );
+    fetchEvents();
+  };
+
   const handleLogout = async () => {
     try {
       await signOut(auth);
@@ -861,7 +1107,133 @@ const EventAdmin = () => {
   return (
     <div className="admin-container">
       <button className="admin-button logout" onClick={handleLogout}>Logga ut</button>
-      <h2 className="admin-title">Hantera Evenemang</h2>
+
+      <details className="admin-section-accordion">
+        <summary>Hantera Evenemang</summary>
+        <div className="admin-section-body">
+
+      <div className="admin-form-section">
+        <h3 className="admin-section-title">Hämta events från Billetto</h3>
+        <button
+          type="button"
+          className="admin-button admin-button--cancel"
+          disabled={billettoListLoading}
+          onClick={handleFetchBillettoList}
+        >
+          {billettoListLoading ? "Hämtar…" : "Hämta events från Billetto"}
+        </button>
+        {billettoListError && <p className="image-error">{billettoListError}</p>}
+
+        {billettoEvents && billettoEvents.length === 0 && (
+          <p className="image-error" style={{ color: "#8a7060" }}>Inga kommande, publicerade event hittades hos Billetto just nu.</p>
+        )}
+
+        {billettoEvents && billettoEvents.length > 0 && (
+          <>
+            <ul className="admin-event-list admin-arkiv-grid">
+              {billettoEvents.map((e) => {
+                const alreadyImported = alreadyImportedBillettoIds.includes(String(e.billettoEventId));
+                return (
+                  <li key={e.billettoEventId} className="admin-event-item admin-arkiv-item">
+                    <img src={e.image} alt="" className="admin-arkiv-thumb" />
+                    <p className="admin-arkiv-artist">{e.title}</p>
+                    <p className="admin-arkiv-date">{e.date} {e.time}</p>
+                    {alreadyImported ? (
+                      <p className="image-error" style={{ color: "#3a6b3a" }}>Redan tillagd</p>
+                    ) : (
+                      <button
+                        type="button"
+                        className="admin-button admin-button--cancel"
+                        disabled={billettoSelectingId === e.billettoEventId}
+                        onClick={() => handleUseBillettoEvent(e)}
+                      >
+                        {billettoSelectingId === e.billettoEventId ? "Hämtar…" : "Välj"}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="image-error" style={{ color: "#8a7060" }}>
+              Klicka "Välj" på ett event – fyller i titel, bild, datum, tid, plats och biljettlänk. Beskrivning finns inte med, skriv den för hand.
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="admin-form-section admin-fetch-box">
+        <h3 className="admin-section-title">Eller hämta ett enstaka Billetto-event via länk/id</h3>
+        <div className="admin-field" style={{ width: "100%" }}>
+          <label className="admin-label">Billetto-länk eller event-id</label>
+          <input
+            className="admin-input"
+            type="text"
+            placeholder="https://billetto.se/e/... eller bara 1981656"
+            value={billettoFetchInput}
+            onChange={(e) => setBilletoFetchInput(e.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="admin-button admin-button--cancel"
+          disabled={!billettoFetchInput.trim() || billettoFetchLoading}
+          onClick={handleFetchFromBilletto}
+        >
+          {billettoFetchLoading ? "Hämtar…" : "Hämta från Billetto"}
+        </button>
+        {billettoFetchError && <p className="image-error">{billettoFetchError}</p>}
+        <p className="image-error" style={{ color: "#8a7060" }}>
+          Fyller i titel, bild, datum, tid, plats och biljettlänk nedan. Beskrivning hämtas inte (finns inte i Billettos API) – skriv den för hand.
+        </p>
+      </div>
+
+      <div className="admin-form-section">
+        <h3 className="admin-section-title">Hämta events från Nortic</h3>
+        <button
+          type="button"
+          className="admin-button admin-button--cancel"
+          disabled={noticLoading}
+          onClick={handleFetchNortic}
+        >
+          {noticLoading ? "Hämtar…" : "Hämta events från Nortic"}
+        </button>
+        {noticError && <p className="image-error">{noticError}</p>}
+
+        {noticEvents && noticEvents.length === 0 && (
+          <p className="image-error" style={{ color: "#8a7060" }}>Inga event hittades hos Nortic just nu.</p>
+        )}
+
+        {noticEvents && noticEvents.length > 0 && (
+          <>
+            <ul className="admin-event-list admin-arkiv-grid">
+              {noticEvents.map((e) => {
+                const alreadyImported = alreadyImportedNoticIds.includes(e.noticEventId);
+                return (
+                  <li key={e.noticEventId} className="admin-event-item admin-arkiv-item">
+                    <img src={e.image} alt="" className="admin-arkiv-thumb" />
+                    <p className="admin-arkiv-artist">{e.title}</p>
+                    <p className="admin-arkiv-date">{e.date}</p>
+                    {alreadyImported ? (
+                      <p className="image-error" style={{ color: "#3a6b3a" }}>Redan tillagd</p>
+                    ) : (
+                      <button
+                        type="button"
+                        className="admin-button admin-button--cancel"
+                        onClick={() => handleUseNoticEvent(e)}
+                      >
+                        Välj
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="image-error" style={{ color: "#8a7060" }}>
+              Klicka "Välj" på ett event – fyller i titel, bild, datum, plats och biljettlänk. Beskrivning, klockslag och genre finns inte hos Nortic, skriv dem för hand.
+            </p>
+          </>
+        )}
+      </div>
 
       <form onSubmit={handleAddEvent} className="admin-form">
         <div className="admin-form-section">
@@ -979,14 +1351,25 @@ const EventAdmin = () => {
         >
           {optimizing ? "Optimerar…" : "Optimera bilder"}
         </button>
+        <button
+          type="button"
+          className="admin-button admin-button--cancel"
+          onClick={handleRefreshImagesFromSources}
+          disabled={refreshingImages}
+        >
+          {refreshingImages ? "Uppdaterar…" : "Uppdatera bilder från Billetto/Nortic"}
+        </button>
       </div>
 
       {optimizeMsg && (
         <p className="admin-save-msg" role="status" aria-live="polite">{optimizeMsg}</p>
       )}
+      {refreshImagesMsg && (
+        <p className="admin-save-msg" role="status" aria-live="polite">{refreshImagesMsg}</p>
+      )}
 
       <p style={{ fontSize: "0.85rem", color: "#6b5c4d", marginTop: "-8px", marginBottom: "16px" }}>
-        Komprimerar och skalar ner redan uppladdade eventbilder (fungerar bara på lokstallett.se, inte i lokal utveckling).
+        Komprimerar och skalar ner redan uppladdade eventbilder (fungerar bara på lokstallett.se, inte i lokal utveckling). "Uppdatera bilder från Billetto/Nortic" hämtar ny bild bara för event som redan har en sparad Billetto/Nortic-koppling (via "Hämta"-knapparna eller en biljettlänk) – event tillagda helt för hand kan inte matchas automatiskt.
       </p>
 
       <ul className="admin-event-list">
@@ -1002,6 +1385,7 @@ const EventAdmin = () => {
             onEditClick={() => handleEditClick(event)}
             onDelete={() => handleDeleteEvent(event.id)}
             onToggleHidden={() => handleToggleHidden(event.id, event.hidden)}
+            onTogglePinned={() => handleTogglePinned(event.id, event.pinned)}
           />
         ))}
       </ul>
@@ -1022,18 +1406,23 @@ const EventAdmin = () => {
                 onEditClick={() => handleEditClick(event)}
                 onDelete={() => handleDeleteEvent(event.id)}
                 onToggleHidden={() => handleToggleHidden(event.id, event.hidden)}
+                onTogglePinned={() => handleTogglePinned(event.id, event.pinned)}
               />
             ))}
           </ul>
         </details>
       )}
 
-      <div className="admin-list-header" style={{ marginTop: "60px" }}>
-        <h2 className="admin-title" style={{ marginBottom: "6px" }}>Hantera Recensioner</h2>
-        <p style={{ textAlign: "center", marginTop: 0 }}>
-          {reviews.length} av {MAX_REVIEWS} recensioner används på startsidan.
-        </p>
-      </div>
+        </div>
+      </details>
+
+      <details className="admin-section-accordion">
+        <summary>Hantera Recensioner</summary>
+        <div className="admin-section-body">
+
+      <p style={{ textAlign: "center", marginTop: 0 }}>
+        {reviews.length} av {MAX_REVIEWS} recensioner används på startsidan.
+      </p>
 
       {reviews.length < MAX_REVIEWS ? (
         <form onSubmit={handleAddReview} className="admin-form">
@@ -1107,12 +1496,16 @@ const EventAdmin = () => {
         ))}
       </ul>
 
-      <div className="admin-list-header" style={{ marginTop: "60px" }}>
-        <h2 className="admin-title" style={{ marginBottom: "6px" }}>Hantera Arkiv (bilder)</h2>
-        <p style={{ textAlign: "center", marginTop: 0 }}>
-          {arkivImages.length} bilder visas på arkivsidan, senaste överst.
-        </p>
-      </div>
+        </div>
+      </details>
+
+      <details className="admin-section-accordion">
+        <summary>Hantera Arkiv (bilder)</summary>
+        <div className="admin-section-body">
+
+      <p style={{ textAlign: "center", marginTop: 0 }}>
+        {arkivImages.length} bilder visas på arkivsidan, senaste överst.
+      </p>
 
       <div className="admin-grid-2">
         <div className="admin-field">
@@ -1251,14 +1644,17 @@ const EventAdmin = () => {
                 {img.artist && <p className="admin-arkiv-artist">{img.artist}</p>}
                 <p className="admin-arkiv-date">{img.date || "Inget datum"}</p>
                 <div className="admin-edit-actions">
-                  <button className="btn-edit" onClick={() => handleEditArkivClick(img)}>Redigera</button>
-                  <button className="btn-delete" onClick={() => handleDeleteArkivImage(img.id)}>Ta bort</button>
+                  <button className="admin-button" onClick={() => handleEditArkivClick(img)}>Redigera</button>
+                  <button className="admin-button admin-button--cancel" onClick={() => handleDeleteArkivImage(img.id)}>Ta bort</button>
                 </div>
               </>
             )}
           </li>
         ))}
       </ul>
+
+        </div>
+      </details>
     </div>
   );
 };

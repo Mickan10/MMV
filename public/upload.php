@@ -1,6 +1,6 @@
 <?php
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type, X-Upload-Token");
+header("Access-Control-Allow-Origin: https://www.lokstallett.se");
+header("Access-Control-Allow-Headers: Content-Type, Authorization");
 header("Content-Type: application/json");
 
 if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
@@ -8,15 +8,8 @@ if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
     exit();
 }
 
-// Enkel skyddsnyckel – ändra detta till något eget
-define("UPLOAD_TOKEN", "lokstallet-upload-2024");
-
-$token = $_SERVER["HTTP_X_UPLOAD_TOKEN"] ?? "";
-if ($token !== UPLOAD_TOKEN) {
-    http_response_code(403);
-    echo json_encode(["error" => "Ej behörig."]);
-    exit();
-}
+require __DIR__ . "/firebase-verify.php";
+requireFirebaseAuth();
 
 if (!isset($_FILES["image"])) {
     http_response_code(400);
@@ -53,9 +46,19 @@ if (!is_dir($uploadDir)) {
     mkdir($uploadDir, 0755, true);
 }
 
-// Unikt filnamn
-$ext = pathinfo($file["name"], PATHINFO_EXTENSION);
-$filename = uniqid("event-", true) . "." . strtolower($ext);
+// Filändelsen sätts utifrån den verifierade MIME-typen ovan – ALDRIG utifrån
+// filnamnet klienten skickar. Annars kunde en fil vars innehåll klarar
+// bild-kontrollen men som döps t.ex. "bild.php" sparas med den ändelsen och
+// riskera att köras som kod av servern.
+$extByMime = [
+    "image/jpeg" => "jpg",
+    "image/pjpeg" => "jpg",
+    "image/png" => "png",
+    "image/webp" => "webp",
+    "image/gif" => "gif",
+];
+$ext = $extByMime[$mime];
+$filename = uniqid("event-", true) . "." . $ext;
 $dest = $uploadDir . $filename;
 
 if (!move_uploaded_file($file["tmp_name"], $dest)) {

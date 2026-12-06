@@ -54,9 +54,11 @@ const sections = [
     ],
   },
   {
-    heading: "Ledsagare",
+    heading: "Tillgänglighet",
     paragraphs: [
-      "Vi erbjuder gratis biljett till ledsagare för besökare som behöver hjälp. Meddela oss i förväg för att säkerställa plats.",
+      "Vi vill att alla ska känna sig välkomna på Lokstallet. Entrén har ramp och lokalen ligger i ett plan utan trösklar, vilket gör det lättare att ta sig fram i lokalerna.",
+      "Det finns en RWC (tillgänglighetsanpassad toalett). Toaletten är dock inte utrustad med hjälpmedel för förflyttning.",
+      "Du är varmt välkommen att ta med en ledsagare. Kontakta oss gärna inför ditt besök, så hjälper vi dig med information om biljett till din ledsagare.",
     ],
   },
   {

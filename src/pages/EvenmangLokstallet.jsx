@@ -17,7 +17,10 @@ const EvenemangLokstallet = () => {
   const [billettoReady, setBillettoReady] = useState(false);
   const [consent, grantConsent] = useCookieConsent();
   const [selectedGenres, setSelectedGenres] = useState([]);
+  const [genresOpen, setGenresOpen] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(null);
+  const [monthsOpen, setMonthsOpen] = useState(false);
+  const monthDropdownRef = useRef(null);
   const [modalEvent, setModalEvent] = useState(null);
   const navigate = useNavigate();
   const modalCloseRef = useRef(null);
@@ -186,6 +189,28 @@ const EvenemangLokstallet = () => {
     return Array.from(seen).sort();
   }, [visibleEvents]);
 
+  // Versaler skrivs här i JS (inte via CSS text-transform) - vissa
+  // webbläsare tappar å/ä/ö-prickar när en stylad <select> uppercasear
+  // sin egen text via CSS, ett känt renderingsfel i just den kombinationen.
+  const monthLabel = useCallback((m) => {
+    const [year, month] = m.split("-");
+    const label = new Date(Number(year), Number(month) - 1, 1)
+      .toLocaleDateString("sv-SE", { month: "long", year: "numeric" });
+    return label.toUpperCase();
+  }, []);
+
+  // Stäng månads-dropdownen om man klickar utanför den.
+  useEffect(() => {
+    if (!monthsOpen) return;
+    const handleClickOutside = (e) => {
+      if (monthDropdownRef.current && !monthDropdownRef.current.contains(e.target)) {
+        setMonthsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [monthsOpen]);
+
   const filteredEvents = useMemo(() => {
     return visibleEvents.filter((e) => {
       const genreMatch = selectedGenres.length === 0 || getGenres(e.genre).some((g) => selectedGenres.includes(g));
@@ -215,6 +240,10 @@ const EvenemangLokstallet = () => {
     if (!text) return "";
     const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     return escaped
+      // Slår ihop flera tomrader till precis en, så det blir ett litet,
+      // jämnt mellanrum mellan styckena istället för stora tomma luckor
+      // (white-space: pre-wrap visar annars varje tomrad bokstavligt).
+      .replace(/\n{2,}/g, "\n\n")
       .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.*?)\*/g, "<em>$1</em>");
   };
@@ -258,50 +287,82 @@ const EvenemangLokstallet = () => {
           <div className="filter-section">
             {months.length > 1 && (
               <div className="month-filter-wrap">
-                <label htmlFor="month-filter" className="sr-only">Filtrera på månad</label>
-                <select
-                  id="month-filter"
-                  className="month-filter-select"
-                  value={selectedMonth ?? ""}
-                  onChange={(e) => setSelectedMonth(e.target.value || null)}
-                >
-                  <option value="">Sortera på månad</option>
-                  {months.map((m) => {
-                    const [year, month] = m.split("-");
-                    const label = new Date(Number(year), Number(month) - 1, 1)
-                      .toLocaleDateString("sv-SE", { month: "long", year: "numeric" });
-                    return (
-                      <option key={m} value={m}>
-                        {label.charAt(0).toUpperCase() + label.slice(1)}
-                      </option>
-                    );
-                  })}
-                </select>
+                <div className="month-filter-dropdown" ref={monthDropdownRef}>
+                  <button
+                    type="button"
+                    className="month-filter-select"
+                    aria-haspopup="listbox"
+                    aria-expanded={monthsOpen}
+                    onClick={() => setMonthsOpen((o) => !o)}
+                  >
+                    {selectedMonth ? monthLabel(selectedMonth) : "SORTERA PÅ MÅNAD"}
+                  </button>
+
+                  {monthsOpen && (
+                    <ul className="month-filter-list" role="listbox">
+                      <li role="option" aria-selected={selectedMonth === null}>
+                        <button
+                          type="button"
+                          className={selectedMonth === null ? "active" : ""}
+                          onClick={() => { setSelectedMonth(null); setMonthsOpen(false); }}
+                        >
+                          SORTERA PÅ MÅNAD
+                        </button>
+                      </li>
+                      {months.map((m) => (
+                        <li key={m} role="option" aria-selected={selectedMonth === m}>
+                          <button
+                            type="button"
+                            className={selectedMonth === m ? "active" : ""}
+                            onClick={() => { setSelectedMonth(m); setMonthsOpen(false); }}
+                          >
+                            {monthLabel(m)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
             )}
 
             {genres.length > 1 && (
-              <div className="genre-filter-bar" role="group" aria-label="Filtrera på genre">
+              <>
                 <button
                   type="button"
-                  className={`genre-filter-btn ${selectedGenres.length === 0 ? "active" : ""}`}
-                  aria-pressed={selectedGenres.length === 0}
-                  onClick={() => setSelectedGenres([])}
+                  className="genre-filter-toggle"
+                  aria-expanded={genresOpen}
+                  onClick={() => setGenresOpen((open) => !open)}
                 >
-                  Alla
+                  {selectedGenres.length === 0 ? "FILTRERA PÅ GENRE" : `GENRE: ${selectedGenres.join(", ").toUpperCase()}`}
                 </button>
-                {genres.map((g) => (
+
+                <div
+                  className={`genre-filter-bar${genresOpen ? " genre-filter-bar--open" : ""}`}
+                  role="group"
+                  aria-label="Filtrera på genre"
+                >
                   <button
-                    key={g}
                     type="button"
-                    className={`genre-filter-btn ${selectedGenres.includes(g) ? "active" : ""}`}
-                    aria-pressed={selectedGenres.includes(g)}
-                    onClick={() => toggleGenre(g)}
+                    className={`genre-filter-btn ${selectedGenres.length === 0 ? "active" : ""}`}
+                    aria-pressed={selectedGenres.length === 0}
+                    onClick={() => setSelectedGenres([])}
                   >
-                    {g}
+                    Alla
                   </button>
-                ))}
-              </div>
+                  {genres.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      className={`genre-filter-btn ${selectedGenres.includes(g) ? "active" : ""}`}
+                      aria-pressed={selectedGenres.includes(g)}
+                      onClick={() => toggleGenre(g)}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         )}
@@ -480,39 +541,6 @@ const EvenemangLokstallet = () => {
                   )}
                 </div>
 
-                {/* Spotify – under priset */}
-                {(() => {
-                  const links = Array.isArray(modalEvent.spotify)
-                    ? modalEvent.spotify
-                    : modalEvent.spotify ? [modalEvent.spotify] : [];
-                  return links.length > 0 && (
-                    <div className="event-spotify-list">
-                      {links.map((url, i) => {
-                        const embedUrl = getSpotifyEmbed(url);
-                        return embedUrl ? (
-                          <div key={i} className="event-spotify-wrap">
-                            <iframe
-                              src={`${embedUrl}?theme=0`}
-                              width="100%"
-                              height="152"
-                              style={{ border: "none" }}
-                              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
-                              title={`Lyssna på Spotify ${i + 1}`}
-                            />
-                          </div>
-                        ) : null;
-                      })}
-                    </div>
-                  );
-                })()}
-
-                <div className="event-modal-text">
-                  {modalEvent.description  && <p dangerouslySetInnerHTML={{ __html: renderMarkdown(modalEvent.description) }} />}
-                  {modalEvent.description2 && <p dangerouslySetInnerHTML={{ __html: renderMarkdown(modalEvent.description2) }} />}
-                  {modalEvent.description3 && <p dangerouslySetInnerHTML={{ __html: renderMarkdown(modalEvent.description3) }} />}
-                </div>
-
-
                 {billettoId && consent === "accepted" && billettoReady && (
                   <div className="billetto-widget-wrap" style={{ paddingTop: 0 }}>
                     <billetto-widget
@@ -550,6 +578,38 @@ const EvenemangLokstallet = () => {
                     Skaffa biljetter
                   </a>
                 )}
+
+                {/* Spotify – under priset/biljettknappen */}
+                {(() => {
+                  const links = Array.isArray(modalEvent.spotify)
+                    ? modalEvent.spotify
+                    : modalEvent.spotify ? [modalEvent.spotify] : [];
+                  return links.length > 0 && (
+                    <div className="event-spotify-list">
+                      {links.map((url, i) => {
+                        const embedUrl = getSpotifyEmbed(url);
+                        return embedUrl ? (
+                          <div key={i} className="event-spotify-wrap">
+                            <iframe
+                              src={`${embedUrl}?theme=0`}
+                              width="100%"
+                              height="152"
+                              style={{ border: "none" }}
+                              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
+                              title={`Lyssna på Spotify ${i + 1}`}
+                            />
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  );
+                })()}
+
+                <div className="event-modal-text">
+                  {modalEvent.description  && <p dangerouslySetInnerHTML={{ __html: renderMarkdown(modalEvent.description) }} />}
+                  {modalEvent.description2 && <p dangerouslySetInnerHTML={{ __html: renderMarkdown(modalEvent.description2) }} />}
+                  {modalEvent.description3 && <p dangerouslySetInnerHTML={{ __html: renderMarkdown(modalEvent.description3) }} />}
+                </div>
               </div>
             </div>
           </div>

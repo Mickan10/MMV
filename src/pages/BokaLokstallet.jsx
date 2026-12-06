@@ -23,7 +23,74 @@ function formatDate(dateStr) {
   return `${d} ${MONTH_NAMES[parseInt(m, 10) - 1]} ${y}`;
 }
 
-function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function isValidPhone(phone) {
+  // Tillåter mellanslag, bindestreck och parenteser i inmatningen (t.ex.
+  // "070-123 45 67"), men kräver att det som blir kvar är ett rimligt
+  // nummer av siffror, med eller utan landskod (+46...).
+  const digits = phone.trim().replace(/[\s\-()]/g, "");
+  return /^\+?\d{7,15}$/.test(digits);
+}
+
+// ── Halva dagar: förmiddag/kväll ──────────────────────────────────
+// Ett event blockerar bara den halva av dagen det faktiskt äger rum på,
+// istället för hela dygnet - så lokalen kan ändå bokas på förmiddagen
+// samma dag som en spelning är på kvällen.
+const SLOT_LABELS = {
+  förmiddag: "Förmiddag",
+  kväll: "Kväll",
+  heldag: "Heldag",
+};
+const EVENING_CUTOFF_HOUR = 16;
+
+// Vilken halva av dagen ett event upptar, utifrån dess sparade tid.
+// Saknas tiden (vanligt för importerade event utan klockslag) blockeras
+// hela dagen, eftersom vi då inte vet när de behöver förbereda/ladda in.
+function getEventSlot(time) {
+  if (!time) return "heldag";
+  const s = String(time).trim().replace(".", ":");
+  const h = Number(s.split(":")[0]);
+  if (Number.isNaN(h)) return "heldag";
+  return h >= EVENING_CUTOFF_HOUR ? "kväll" : "förmiddag";
+}
+
+function makeEmptySlots() {
+  return { förmiddag: false, kväll: false };
+}
+
+function markSlotTaken(slotsByDate, dateStr, slot) {
+  if (!dateStr) return;
+  const entry = slotsByDate.get(dateStr) || makeEmptySlots();
+  if (slot === "heldag") {
+    entry.förmiddag = true;
+    entry.kväll = true;
+  } else {
+    entry[slot] = true;
+  }
+  slotsByDate.set(dateStr, entry);
+}
+
+// Om två bokningar samma datum krockar: "heldag" krockar med allt, annars
+// krockar bara identiska halvor (förmiddag mot förmiddag, kväll mot kväll).
+function slotsOverlap(a, b) {
+  const slotA = a || "heldag";
+  const slotB = b || "heldag";
+  if (slotA === "heldag" || slotB === "heldag") return true;
+  return slotA === slotB;
+}
+
+function isSlotAvailable(slotsByDate, dateStr, slot) {
+  const taken = slotsByDate.get(dateStr) || makeEmptySlots();
+  if (slot === "förmiddag") return !taken.förmiddag;
+  if (slot === "kväll") return !taken.kväll;
+  if (slot === "heldag") return !taken.förmiddag && !taken.kväll;
+  return false;
+}
+
+function BookingCalendar({ bookedSlots, selectedDate, onSelectDate, loading }) {
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
@@ -48,7 +115,15 @@ function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
     return date < todayStart;
   };
 
-  const isBooked = (d) => bookedDates.has(toDateStr(d));
+  const slotsFor = (d) => bookedSlots.get(toDateStr(d)) || makeEmptySlots();
+  const isFullyBooked = (d) => {
+    const s = slotsFor(d);
+    return s.förmiddag && s.kväll;
+  };
+  const isHalfBooked = (d) => {
+    const s = slotsFor(d);
+    return (s.förmiddag || s.kväll) && !(s.förmiddag && s.kväll);
+  };
   const isSelected = (d) => toDateStr(d) === selectedDate;
   const isToday = (d) =>
     d === today.getDate() && viewMonth === today.getMonth() && viewYear === today.getFullYear();
@@ -67,7 +142,7 @@ function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
   };
 
   const handleClick = (d) => {
-    if (!d || isPast(d) || isBooked(d)) return;
+    if (!d || isPast(d) || isFullyBooked(d)) return;
     onSelectDate(toDateStr(d));
   };
 
@@ -105,9 +180,10 @@ function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
           ))}
           {days.map((d, i) => {
             const past = d && isPast(d);
-            const booked = d && isBooked(d);
+            const fullyBooked = d && isFullyBooked(d);
+            const halfBooked = d && isHalfBooked(d);
             const selected = d && isSelected(d);
-            const available = d && !past && !booked;
+            const available = d && !past && !fullyBooked;
             const todayCell = d && isToday(d);
 
             return (
@@ -117,7 +193,8 @@ function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
                   "boka-cal-day",
                   !d ? "boka-cal-empty" : "",
                   past ? "boka-cal-past" : "",
-                  booked ? "boka-cal-booked" : "",
+                  fullyBooked ? "boka-cal-booked" : "",
+                  halfBooked ? "boka-cal-half" : "",
                   selected ? "boka-cal-selected" : "",
                   available && !selected ? "boka-cal-available" : "",
                   todayCell ? "boka-cal-today" : "",
@@ -130,10 +207,10 @@ function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
                 onKeyDown={(e) => e.key === "Enter" && handleClick(d)}
                 aria-label={
                   d
-                    ? `${d} ${MONTH_NAMES[viewMonth]}${booked ? " – bokad" : past ? " – passerat" : ""}`
+                    ? `${d} ${MONTH_NAMES[viewMonth]}${fullyBooked ? " – bokad" : halfBooked ? " – delvis bokad" : past ? " – passerat" : ""}`
                     : undefined
                 }
-                aria-disabled={d && (past || booked) ? "true" : undefined}
+                aria-disabled={d && (past || fullyBooked) ? "true" : undefined}
                 aria-pressed={selected ? "true" : undefined}
               >
                 {d || ""}
@@ -147,6 +224,10 @@ function BookingCalendar({ bookedDates, selectedDate, onSelectDate, loading }) {
         <span className="boka-cal-leg-item">
           <span className="boka-cal-leg-dot leg-available" />
           Ledig
+        </span>
+        <span className="boka-cal-leg-item">
+          <span className="boka-cal-leg-dot leg-half" />
+          Delvis bokad
         </span>
         <span className="boka-cal-leg-item">
           <span className="boka-cal-leg-dot leg-booked" />
@@ -195,20 +276,44 @@ export default function BokaLokstallet() {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(EMPTY_FORM);
   const [selectedDate, setSelectedDate] = useState("");
-  const [bookedDates, setBookedDates] = useState(new Set());
+  const [selectedSlot, setSelectedSlot] = useState("");
+  const [bookedSlots, setBookedSlots] = useState(new Map());
   const [loadingDates, setLoadingDates] = useState(false);
   const [price, setPrice] = useState(0);
   const [priceError, setPriceError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [bookingSuccess, setBookingSuccess] = useState(false);
+  const [emailHint, setEmailHint] = useState("");
+  const [phoneHint, setPhoneHint] = useState("");
 
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
-  // Fetch booked dates från både bokningar och events
+  // Eftersom prel-bokningen bekräftas via mejl till just den här adressen är
+  // det extra viktigt att den stavas rätt. Visar en varning direkt när man
+  // lämnar fältet (inte medan man fortfarande skriver), istället för att
+  // bara stoppa en vid "Fortsätt"-knappen.
+  const handleEmailBlur = () => {
+    if (form.email && !isValidEmail(form.email)) {
+      setEmailHint("Det här ser inte ut som en giltig e-postadress - dubbelkolla att den stämmer.");
+    } else {
+      setEmailHint("");
+    }
+  };
+
+  const handlePhoneBlur = () => {
+    if (form.phone && !isValidPhone(form.phone)) {
+      setPhoneHint("Det här ser inte ut som ett giltigt telefonnummer.");
+    } else {
+      setPhoneHint("");
+    }
+  };
+
+  // Fetch bokade halvdagar (förmiddag/kväll) från både bokningar och events
   useEffect(() => {
     if (!form.local) {
-      setBookedDates(new Set());
+      setBookedSlots(new Map());
       setSelectedDate("");
+      setSelectedSlot("");
       return;
     }
     let cancelled = false;
@@ -220,9 +325,11 @@ export default function BokaLokstallet() {
           getDocs(collection(db, "events")),
         ]);
 
-        const booked = new Set();
+        const slotsByDate = new Map();
 
-        // Bokningsförfrågningar – blockera per lokal
+        // Bokningsförfrågningar – blockera per lokal, bara den tid som bokats
+        // (äldre bokningar utan sparad tid saknar timeSlot - behandlas som
+        // heldag, det säkraste antagandet).
         bookingsSnap.docs.forEach((doc) => {
           const b = doc.data();
           if (
@@ -230,11 +337,11 @@ export default function BokaLokstallet() {
             b.local === "helaLokalen" ||
             form.local === "helaLokalen"
           ) {
-            booked.add(b.date);
+            markSlotTaken(slotsByDate, b.date, b.timeSlot || "heldag");
           }
         });
 
-        // Events – blockera alla datum (hela stället är upptaget vid event)
+        // Events – blockerar bara den halva av dagen de äger rum på.
         eventsSnap.docs.forEach((doc) => {
           const e = doc.data();
           if (e.hidden === true) return;
@@ -245,10 +352,10 @@ export default function BokaLokstallet() {
             const d = e.date.toDate();
             dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
           }
-          if (dateStr) booked.add(dateStr);
+          if (dateStr) markSlotTaken(slotsByDate, dateStr, getEventSlot(e.time));
         });
 
-        if (!cancelled) setBookedDates(booked);
+        if (!cancelled) setBookedSlots(slotsByDate);
       } catch (err) {
         console.error("Fetch booked dates error:", err);
       } finally {
@@ -257,6 +364,7 @@ export default function BokaLokstallet() {
     };
     fetch_();
     setSelectedDate("");
+    setSelectedSlot("");
     return () => { cancelled = true; };
   }, [form.local]);
 
@@ -265,13 +373,22 @@ export default function BokaLokstallet() {
       setSubmitError("Vänligen fyll i namn och e-post för att fortsätta.");
       return;
     }
+    if (!isValidEmail(form.email)) {
+      setSubmitError("Ange en giltig e-postadress.");
+      return;
+    }
     setSubmitError("");
     setStep(2);
   }
 
+  function handleSelectDate(dateStr) {
+    setSelectedDate(dateStr);
+    setSelectedSlot("");
+  }
+
   function goToDetaljer() {
-    if (!form.local || !selectedDate) {
-      setSubmitError("Välj lokal och ett ledigt datum för att fortsätta.");
+    if (!form.local || !selectedDate || !selectedSlot) {
+      setSubmitError("Välj lokal, datum och vilken tid på dagen för att fortsätta.");
       return;
     }
     setSubmitError("");
@@ -298,6 +415,10 @@ export default function BokaLokstallet() {
       !form.phone
     ) {
       setSubmitError("Vänligen fyll i alla obligatoriska fält.");
+      return;
+    }
+    if (!isValidPhone(form.phone)) {
+      setSubmitError("Ange ett giltigt telefonnummer.");
       return;
     }
     setSubmitError("");
@@ -352,9 +473,18 @@ export default function BokaLokstallet() {
       (form.customerType === "företag" && !form.orgNumber) ||
       !form.phone ||
       !form.local ||
-      !selectedDate
+      !selectedDate ||
+      !selectedSlot
     ) {
-      setSubmitError("Vänligen fyll i alla obligatoriska fält (inkl. lokal och datum).");
+      setSubmitError("Vänligen fyll i alla obligatoriska fält (inkl. lokal, datum och tid på dagen).");
+      return;
+    }
+    if (!isValidEmail(form.email)) {
+      setSubmitError("Ange en giltig e-postadress.");
+      return;
+    }
+    if (!isValidPhone(form.phone)) {
+      setSubmitError("Ange ett giltigt telefonnummer.");
       return;
     }
 
@@ -366,7 +496,8 @@ export default function BokaLokstallet() {
         const b = doc.data();
         if (
           b.date === selectedDate &&
-          (b.local === form.local || b.local === "helaLokalen" || form.local === "helaLokalen")
+          (b.local === form.local || b.local === "helaLokalen" || form.local === "helaLokalen") &&
+          slotsOverlap(b.timeSlot, selectedSlot)
         ) {
           conflict = true;
         }
@@ -374,10 +505,10 @@ export default function BokaLokstallet() {
 
       if (conflict) {
         setSubmitError(
-          "Tyvärr bokades detta datum precis av någon annan. Välj ett annat datum."
+          "Tyvärr bokades den tiden precis av någon annan. Välj ett annat datum/tid."
         );
         // Refresh the calendar
-        const booked = new Set();
+        const slotsByDate = new Map();
         snapshot.docs.forEach((doc) => {
           const b = doc.data();
           if (
@@ -385,16 +516,18 @@ export default function BokaLokstallet() {
             b.local === "helaLokalen" ||
             form.local === "helaLokalen"
           ) {
-            booked.add(b.date);
+            markSlotTaken(slotsByDate, b.date, b.timeSlot || "heldag");
           }
         });
-        setBookedDates(booked);
+        setBookedSlots(slotsByDate);
         setSelectedDate("");
+        setSelectedSlot("");
         return;
       }
 
       await addDoc(collection(db, "bookings"), {
         date: selectedDate,
+        timeSlot: selectedSlot,
         local: form.local,
         antalPersoner: parseInt(form.antalPersoner, 10) || 0,
         mobling: form.mobling,
@@ -423,6 +556,7 @@ export default function BokaLokstallet() {
           name: form.name,
           email: form.email,
           date: selectedDate,
+          timeSlot: SLOT_LABELS[selectedSlot] || selectedSlot,
           local: LOCAL_LABELS[form.local],
           eventType: form.eventType,
           phone: form.phone,
@@ -446,7 +580,7 @@ export default function BokaLokstallet() {
             <h1>Tack, {form.name}!</h1>
             <p>
               Din bokningsförfrågan för <strong>{LOCAL_LABELS[form.local]}</strong> den{" "}
-              <strong>{formatDate(selectedDate)}</strong> har tagits emot.
+              <strong>{formatDate(selectedDate)}</strong> ({SLOT_LABELS[selectedSlot]}) har tagits emot.
             </p>
             <p>Vi hör av oss snart till <strong>{form.email}</strong> för att bekräfta bokningen.</p>
           </div>
@@ -461,6 +595,8 @@ export default function BokaLokstallet() {
       <span>{LOCAL_LABELS[form.local] || "–"}</span>
       <span className="boka-sum-label">Datum</span>
       <span>{selectedDate ? formatDate(selectedDate) : "–"}</span>
+      <span className="boka-sum-label">Tid på dagen</span>
+      <span>{SLOT_LABELS[selectedSlot] || "–"}</span>
       <span className="boka-sum-label">Antal personer</span>
       <span>{form.antalPersoner || "–"}</span>
       <span className="boka-sum-label">Möblering</span>
@@ -531,9 +667,18 @@ export default function BokaLokstallet() {
                 type="email"
                 id="email"
                 value={form.email}
-                onChange={set("email")}
+                onChange={(e) => {
+                  set("email")(e);
+                  if (emailHint) setEmailHint("");
+                }}
+                onBlur={handleEmailBlur}
+                aria-invalid={!!emailHint}
+                aria-describedby={emailHint ? "email-hint" : undefined}
                 placeholder="din@epost.se"
               />
+              {emailHint && (
+                <p className="boka-field-hint" id="email-hint" role="alert">{emailHint}</p>
+              )}
             </div>
             <button onClick={goToLokal} disabled={!form.name || !form.email}>
               Fortsätt
@@ -615,11 +760,43 @@ export default function BokaLokstallet() {
                     )}
                   </p>
                   <BookingCalendar
-                    bookedDates={bookedDates}
+                    bookedSlots={bookedSlots}
                     selectedDate={selectedDate}
-                    onSelectDate={setSelectedDate}
+                    onSelectDate={handleSelectDate}
                     loading={loadingDates}
                   />
+
+                  {selectedDate && (
+                    <div className="boka-field">
+                      <label>Vilken tid på dagen? *</label>
+                      <div className="boka-slot-group">
+                        {["förmiddag", "kväll", "heldag"].map((slot) => {
+                          const open = isSlotAvailable(bookedSlots, selectedDate, slot);
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              className={`boka-slot-btn${selectedSlot === slot ? " active" : ""}`}
+                              disabled={!open}
+                              onClick={() => setSelectedSlot(slot)}
+                            >
+                              {SLOT_LABELS[slot]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {!isSlotAvailable(bookedSlots, selectedDate, "förmiddag") && (
+                        <p className="boka-cal-hint">
+                          Förmiddagen är redan bokad det här datumet - bara kvällen är ledig.
+                        </p>
+                      )}
+                      {!isSlotAvailable(bookedSlots, selectedDate, "kväll") && isSlotAvailable(bookedSlots, selectedDate, "förmiddag") && (
+                        <p className="boka-cal-hint">
+                          Kvällen är redan bokad det här datumet - bara förmiddagen är ledig.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="boka-cal-instruction boka-cal-hint">
@@ -631,7 +808,7 @@ export default function BokaLokstallet() {
                 <button type="button" className="boka-btn-secondary" onClick={goBack}>
                   Tillbaka
                 </button>
-                <button type="button" onClick={goToDetaljer} disabled={!form.local || !selectedDate}>
+                <button type="button" onClick={goToDetaljer} disabled={!form.local || !selectedDate || !selectedSlot}>
                   Nästa
                 </button>
               </div>
@@ -779,8 +956,17 @@ export default function BokaLokstallet() {
                     id="phone"
                     placeholder="070-123 45 67"
                     value={form.phone}
-                    onChange={set("phone")}
+                    onChange={(e) => {
+                      set("phone")(e);
+                      if (phoneHint) setPhoneHint("");
+                    }}
+                    onBlur={handlePhoneBlur}
+                    aria-invalid={!!phoneHint}
+                    aria-describedby={phoneHint ? "phone-hint" : undefined}
                   />
+                  {phoneHint && (
+                    <p className="boka-field-hint" id="phone-hint" role="alert">{phoneHint}</p>
+                  )}
                 </div>
               )}
 
@@ -828,6 +1014,7 @@ export default function BokaLokstallet() {
                   !form.email ||
                   !form.local ||
                   !selectedDate ||
+                  !selectedSlot ||
                   !form.customerType ||
                   (form.customerType === "företag" && !form.orgNumber) ||
                   !form.phone
